@@ -1,6 +1,6 @@
 # Hyprvoice
 
-Local dictation for Hyprland on Wayland: hold a key, speak, read the preview, and the text lands in the focused field. Streaming X-ASR recognition and offline refinement run on your machine, recordings are not uploaded, and your Fcitx pinyin input method stays exactly as it is. No discrete GPU is needed: recognition uses CPU int8 models, downloaded separately (~271 MB: 134 MB streaming + 136 MB offline + 0.6 MB Silero VAD). Releases are source-only — clone the release tag, run `bash scripts/install.sh`, then point `scripts/configure.py` at the extracted models. Project page: <https://hyprvoice.liufeng.me>. GPL-3.0.
+Local dictation for Hyprland on Wayland: hold a key, speak, read the preview, and the text lands in the focused field. Streaming X-ASR recognition and offline refinement run on your machine, recordings are not uploaded, and your Fcitx pinyin input method stays exactly as it is. No discrete GPU is needed: recognition uses CPU int8 models, downloaded separately (~271 MB: 134 MB streaming + 136 MB offline + 0.6 MB Silero VAD). Releases are source-only — clone the release tag, run `bash scripts/install.sh`, run `bash scripts/fetch-models.sh` to download and check the models, then point `scripts/configure.py` at them. Project page: <https://hyprvoice.liufeng.me>. GPL-3.0.
 
 以下各节为中文说明。
 
@@ -58,8 +58,9 @@ ctest --test-dir build --output-on-failure
 
 只支持以下两套 transducer 文件名，其他模型不能直接替换。模型来自 [X-ASR](https://github.com/Gilgamesh-J/X-ASR) 的 sherpa-onnx 导出（Apache-2.0），更多模型见 [sherpa-onnx 模型文档](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html)。模型文件不在源码包或 Release 里，`scripts/configure.py` 会逐个核对文件名，缺文件直接报 `missing model file`，不会写出半份配置。
 下载量可以预期：流式 int8 归档 134 MB、离线 int8 归档 136 MB、`silero_vad.onnx` 0.6 MB，合计约 271 MB（sherpa-onnx 发布页，2026-11-26 核对）。识别使用 CPU 版 sherpa-onnx 与 int8 模型，构建依赖里没有 CUDA 或显卡驱动；实际速度取决于 CPU。
+最省事的做法是在仓库根目录运行 `bash scripts/fetch-models.sh`：默认下载到 `~/.local/share/hyprvoice/models`，解压并核对每个必需文件；装了 `python-sentencepiece` 时顺带生成 `bpe.vocab`，最后打印下一步的 `configure.py` 命令。可重复运行，已下载的归档与已解压的目录会跳过；缺 `sentencepiece` 时以退出码 2 停下并给出安装命令，装好后重跑即可补齐词表。要换目录或用自己的模型副本时用下面的手动步骤，也可以把目录作为第一个参数传给脚本。
 先确认自己的模型目录和 Silero VAD 文件；可保留已下载的模型，也可复制到 `~/.local/share/hyprvoice/` 后使用。
-直接从 sherpa-onnx 发布页下载这两套模型和 VAD（2026-11-27 核对，返回体积与上面一致；解压出的目录名等于归档名去掉 `.tar.bz2`）：
+不跑脚本时，直接从 sherpa-onnx 发布页下载这两套模型和 VAD（2026-11-27 核对，返回体积与上面一致；解压出的目录名等于归档名去掉 `.tar.bz2`）：
 
 ```bash
 M=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
@@ -81,7 +82,7 @@ build/hyprvoice doctor
 build/hyprvoice serve
 ```
 
-两个归档只含 `bpe.model`，`configure.py` 还要求同目录的 `bpe.vocab`；缺它会报 `missing model file`。用 SentencePiece 从 `bpe.model` 生成（Arch 包 `python-sentencepiece`），命令见项目站安装区「配置识别模型」一节：<https://hyprvoice.liufeng.me/#setup>。
+两个归档只含 `bpe.model`，`configure.py` 还要求同目录的 `bpe.vocab`；缺它会报 `missing model file`。`scripts/fetch-models.sh` 在装了 SentencePiece 绑定时会自动生成；手动下载时用 SentencePiece 从 `bpe.model` 生成（Arch 包 `python-sentencepiece`），命令见项目站安装区「配置识别模型」一节：<https://hyprvoice.liufeng.me/#setup>。
 
 已有热词文件时可选 `--hotwords ~/.config/hyprvoice/hotwords.txt`。每行一个词，可写 `Hyprland:5.0`；UTF-8，支持 `#` 注释。配置存在时脚本拒绝覆盖。
 `hyprvoice init` 仅生成默认配置，不下载或伪造模型；使用前必须核对里面的实际路径。
